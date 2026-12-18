@@ -54,14 +54,25 @@ export function buildMatchResult(roomCode, state) {
 /**
  * Counts how often each of two players won among their shared results.
  *
- * @param {Array<{ winnerId: ?string }>} results All results of one pairing.
+ * Besides ordinary game results, a pairing may hold a hand-entered carry-over
+ * record (`carryOver: { <uid>: wins, … }`) for games played before results were
+ * stored per account; its wins are added to the respective players.
+ *
+ * @param {Array<{ winnerId?: ?string, carryOver?: Object<string, number> }>} results
+ *   All results of one pairing.
  * @param {string} myUid
  * @returns {{ myWins: number, opponentWins: number, draws: number }}
  */
 export function tallyHeadToHead(results, myUid) {
   const tally = { myWins: 0, opponentWins: 0, draws: 0 };
   for (const result of results) {
-    if (!result.winnerId) tally.draws += 1;
+    if (result.carryOver) {
+      for (const [uid, wins] of Object.entries(result.carryOver)) {
+        const count = Number(wins) || 0;
+        if (uid === myUid) tally.myWins += count;
+        else tally.opponentWins += count;
+      }
+    } else if (!result.winnerId) tally.draws += 1;
     else if (result.winnerId === myUid) tally.myWins += 1;
     else tally.opponentWins += 1;
   }
