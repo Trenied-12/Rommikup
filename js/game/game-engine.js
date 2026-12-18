@@ -62,15 +62,15 @@ function boardJokerIds(board) {
  *
  * @param {import('../models/game-state.js').GameState} state
  * @param {string} guestId
- * @param {?string} [guestDeviceId] Stable device id of the joining player.
+ * @param {?string} [guestName] Display name of the joining player.
  * @returns {import('../models/game-state.js').GameState}
  */
-export function joinGame(state, guestId, guestDeviceId = null) {
+export function joinGame(state, guestId, guestName = null) {
   return {
     ...state,
     guestId,
     status: GAME_STATUS.IN_PROGRESS,
-    devices: { ...state.devices, guest: guestDeviceId },
+    names: { ...state.names, guest: guestName },
     turnStartedAt: Date.now(), // the host's first turn clock starts now
     startedAt: Date.now(),
     updatedAt: Date.now(),

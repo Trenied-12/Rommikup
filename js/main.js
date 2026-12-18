@@ -1,21 +1,23 @@
 /**
  * @file main.js
- * @description Application entry point. Handles first-time setup checks, signs
- * the player in, drives the lobby (create / join / "Meine letzten Spiele"),
- * supports invite and history links, and hands control to the game or the
- * history screen. Also announces newly deployed versions of the app.
+ * @description Application entry point. Handles first-time setup checks,
+ * requires a signed-in account (e-mail + password) with a player name, drives
+ * the lobby (create / join / "Meine letzten Spiele"), supports invite and
+ * history links, and hands control to the game or the history screen. Also
+ * announces newly deployed versions of the app.
  */
 
 import { byId, showScreen } from './ui/dom.js';
 import { toast, toastError } from './ui/notifications.js';
 import { isFirebaseConfigured } from './firebase/firebase-config.js';
-import { ensureSignedIn } from './firebase/auth.js';
+import { watchAuthState, signOutAccount } from './firebase/auth.js';
+import { fetchProfile, saveProfile } from './firebase/profile-repository.js';
 import { createGame, joinGameByCode } from './firebase/game-repository.js';
 import { GameController } from './app/game-controller.js';
 import { HistoryController } from './app/history-controller.js';
 import { RecentGamesController } from './app/recent-games-controller.js';
+import { AuthController } from './app/auth-controller.js';
 import { ROOM_CODE_LENGTH } from './game/constants.js';
-import { getDeviceId } from './utils/device.js';
 import { watchForUpdates } from './utils/version.js';
 
 /** Query-string key carrying a room code in an invite link. */
@@ -30,8 +32,13 @@ let gameController = null;
 let historyController = null;
 /** @type {?RecentGamesController} */
 let recentGames = null;
+/** @type {?AuthController} */
+let authScreens = null;
+/** The signed-in account (null while signed out). */
 let uid = null;
-let deviceId = null;
+let playerName = null;
+/** Increments on every auth change, so a slow older sign-in can never win. */
+let authToken = 0;
 
 /** Shows the lobby, resets transient UI and refreshes the game list. */
 function showLobby() {
@@ -66,7 +73,6 @@ function getGameController() {
   if (!gameController) {
     gameController = new GameController({
       uid,
-      deviceId,
       onExit: () => {
         updateUrl();
         showLobby();
@@ -99,7 +105,7 @@ function openHistory(roomCode, seat = null) {
 async function handleCreate() {
   byId('lobby-message').textContent = '';
   try {
-    const { roomCode } = await createGame(uid, deviceId);
+    const { roomCode } = await createGame(uid, playerName);
     enterRoom(roomCode);
   } catch (error) {
     byId('lobby-message').textContent = error.message;
@@ -120,7 +126,7 @@ async function handleJoin(rawCode) {
 
   byId('lobby-message').textContent = '';
   try {
-    await joinGameByCode(code, uid, deviceId);
+    await joinGameByCode(code, uid, playerName);
     enterRoom(code);
   } catch (error) {
     byId('lobby-message').textContent = error.message;
@@ -158,6 +164,8 @@ function bindLobby() {
   });
   byId('copy-link-btn').addEventListener('click', handleCopyLink);
   byId('leave-waiting-btn').addEventListener('click', leaveWaitingRoom);
+  byId('logout-btn').addEventListener('click', handleLogout);
+  byId('rename-btn').addEventListener('click', handleRename);
   byId('update-reload-btn').addEventListener('click', () => window.location.reload());
 }
 
@@ -172,41 +180,73 @@ function showConfigError() {
   byId('join-form').querySelector('button').disabled = true;
 }
 
-/** Boots the application. */
-async function bootstrap() {
-  bindLobby();
-  watchForUpdates(() => {
-    byId('update-banner').hidden = false;
-  });
+/** Shows the signed-in player's name in the lobby. */
+function renderAccount() {
+  byId('account-name').textContent = playerName;
+}
 
-  if (!isFirebaseConfigured()) {
-    showConfigError();
-    return;
-  }
-
-  deviceId = getDeviceId();
-
+/** Signs the player out; the auth observer then shows the sign-in screen. */
+async function handleLogout() {
+  updateUrl();
+  authScreens.reset();
   try {
-    uid = await ensureSignedIn();
+    await signOutAccount();
   } catch (error) {
-    showScreen('lobby-screen');
-    toastError(`Anmeldung fehlgeschlagen: ${error.message}`);
-    return;
+    toastError(`Abmelden fehlgeschlagen: ${error.message}`);
   }
+}
 
-  historyController = new HistoryController({
-    uid,
-    onClose: () => {
-      updateUrl();
-      showLobby();
-    },
+/** Lets the player pick a new name (shown to opponents in new games). */
+async function handleRename() {
+  const name = await authScreens.requestName({
+    initialName: playerName,
+    cancellable: true,
+    save: (newName) => saveProfile(uid, newName),
   });
-  recentGames = new RecentGamesController({
-    uid,
-    deviceId,
-    onViewHistory: (roomCode, seat) => openHistory(roomCode, seat),
-    onResume: (roomCode) => handleJoin(roomCode),
-  });
+  if (name) {
+    playerName = name;
+    renderAccount();
+  }
+  showLobby();
+}
+
+/** Forgets everything tied to the previous account. */
+function endSession() {
+  gameController?.stop();
+  authScreens.cancelNamePrompt();
+  byId('gameover-overlay').hidden = true;
+  byId('pause-overlay').hidden = true;
+  uid = null;
+  playerName = null;
+}
+
+/**
+ * Starts the app for a signed-in player: creates (or re-targets) the
+ * controllers and opens whatever the URL asks for.
+ */
+async function startSession(accountUid, name) {
+  uid = accountUid;
+  playerName = name;
+  renderAccount();
+
+  if (historyController) {
+    historyController.setUser(uid);
+    recentGames.setUser(uid);
+    gameController?.setUser(uid);
+  } else {
+    historyController = new HistoryController({
+      uid,
+      onClose: () => {
+        updateUrl();
+        showLobby();
+      },
+    });
+    recentGames = new RecentGamesController({
+      uid,
+      onViewHistory: (roomCode, seat) => openHistory(roomCode, seat),
+      onResume: (roomCode) => handleJoin(roomCode),
+    });
+  }
 
   const params = new URLSearchParams(window.location.search);
   const historyCode = normalizeCode(params.get(HISTORY_PARAM));
@@ -223,6 +263,69 @@ async function bootstrap() {
     byId('join-code-input').value = invitedCode;
     await handleJoin(invitedCode);
   }
+}
+
+/**
+ * Reacts to signing in or out: loads the profile, asks for a player name when
+ * the account is new, then starts the session.
+ *
+ * @param {?{ uid: string }} user
+ */
+async function handleAuthChange(user) {
+  const token = ++authToken;
+  endSession();
+
+  if (!user) {
+    authScreens.show();
+    return;
+  }
+
+  let name;
+  try {
+    name = (await fetchProfile(user.uid))?.displayName ?? null;
+  } catch {
+    if (token !== authToken) return;
+    authScreens.setMessage(
+      'Dein Profil konnte nicht geladen werden. (Sind die neuen Firestore-Regeln veröffentlicht?)',
+    );
+    authScreens.show();
+    signOutAccount().catch(() => {});
+    return;
+  }
+  if (token !== authToken) return;
+
+  if (!name) {
+    name = await authScreens.requestName({
+      cancellable: true,
+      save: (newName) => saveProfile(user.uid, newName),
+    });
+    if (token !== authToken) return;
+    if (!name) {
+      // Cancelled the first-time prompt: back to the sign-in screen.
+      handleLogout();
+      return;
+    }
+  }
+
+  await startSession(user.uid, name);
+}
+
+/** Boots the application. */
+function bootstrap() {
+  authScreens = new AuthController();
+  bindLobby();
+  watchForUpdates(() => {
+    byId('update-banner').hidden = false;
+  });
+
+  if (!isFirebaseConfigured()) {
+    showConfigError();
+    return;
+  }
+
+  watchAuthState((user) => {
+    handleAuthChange(user).catch((error) => toastError(`Anmeldung fehlgeschlagen: ${error.message}`));
+  });
 }
 
 bootstrap();

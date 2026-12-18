@@ -23,7 +23,7 @@
  * @property {number} consecutivePasses             Passes in a row on an empty pool.
  * @property {?string} lastAction                   Short note for the opponent.
  * @property {{ host: ?LastMove, guest: ?LastMove }} lastMoves  Most recent move per seat.
- * @property {{ host: ?string, guest: ?string }} devices  Stable device id per seat.
+ * @property {{ host: ?string, guest: ?string }} names  Player name per seat.
  * @property {?LivePreview} livePreview             The active player's in-progress board.
  * @property {Pause} pause                          Shared pause state.
  * @property {number} createdAt                     Epoch millis.
@@ -47,7 +47,7 @@
  * @property {?number} pausedAt                    Epoch millis the pause began.
  */
 
-import { GAME_STATUS, SEAT, PAUSE_STATE } from '../game/constants.js';
+import { GAME_STATUS, SEAT, PAUSE_STATE, FALLBACK_PLAYER_NAME } from '../game/constants.js';
 import { dealNewGame } from '../game/tile-factory.js';
 
 /**
@@ -68,10 +68,10 @@ export function createIdlePause() {
  * Builds a fresh game state with both hands already dealt. The game waits for a
  * guest before play begins.
  *
- * @param {{ roomCode: string, hostId: string, hostDeviceId?: ?string }} params
+ * @param {{ roomCode: string, hostId: string, hostName?: ?string }} params
  * @returns {GameState}
  */
-export function createInitialGameState({ roomCode, hostId, hostDeviceId = null }) {
+export function createInitialGameState({ roomCode, hostId, hostName = null }) {
   const { hostHand, guestHand, pool } = dealNewGame();
   const now = Date.now();
 
@@ -91,7 +91,7 @@ export function createInitialGameState({ roomCode, hostId, hostDeviceId = null }
     consecutivePasses: 0,
     lastAction: null,
     lastMoves: { host: null, guest: null },
-    devices: { host: hostDeviceId, guest: null },
+    names: { host: hostName, guest: null },
     livePreview: null,
     pause: createIdlePause(),
     createdAt: now,
@@ -134,4 +134,16 @@ export function seatForUid(state, uid) {
  */
 export function handOf(state, seat) {
   return state.hands[seat];
+}
+
+/**
+ * The display name of the player in a seat (a neutral fallback for games that
+ * were created before accounts existed).
+ *
+ * @param {GameState} state
+ * @param {string} seat One of SEAT.
+ * @returns {string}
+ */
+export function nameOfSeat(state, seat) {
+  return state.names?.[seat] || FALLBACK_PLAYER_NAME;
 }

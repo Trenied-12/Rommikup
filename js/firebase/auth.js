@@ -1,50 +1,76 @@
 /**
  * @file auth.js
- * @description Thin wrapper around Firebase Authentication. The game only needs
- * to tell two anonymous players apart, so anonymous sign-in is sufficient and
- * requires no login UI.
+ * @description Thin wrapper around Firebase Authentication with e-mail and
+ * password accounts. Everything the UI needs (sign up, sign in, sign out,
+ * password reset, auth-state observation) is exposed here, so no other module
+ * touches the Firebase Auth SDK.
  */
 
 import {
-  signInAnonymously,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut,
   onAuthStateChanged,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
 import { auth } from './firebase-init.js';
 
 /**
- * Ensures the current visitor is signed in (anonymously) and resolves with
- * their stable auth uid. Safe to call repeatedly — Firebase reuses the session.
+ * Observes the sign-in state. The callback receives the signed-in user's uid
+ * (and e-mail), or null when nobody is signed in. Leftover anonymous sessions
+ * from the time before accounts are signed out, because they have no account.
  *
- * @returns {Promise<string>} The authenticated user's uid.
+ * @param {(user: ?{ uid: string, email: ?string }) => void} onChange
+ * @returns {() => void} Unsubscribe function.
  */
-export function ensureSignedIn() {
-  return new Promise((resolve, reject) => {
-    const unsubscribe = onAuthStateChanged(
-      auth,
-      async (user) => {
-        unsubscribe();
-        if (user) {
-          resolve(user.uid);
-          return;
-        }
-        try {
-          const credential = await signInAnonymously(auth);
-          resolve(credential.user.uid);
-        } catch (error) {
-          reject(error);
-        }
-      },
-      reject,
-    );
+export function watchAuthState(onChange) {
+  return onAuthStateChanged(auth, (user) => {
+    if (user?.isAnonymous) {
+      signOut(auth).catch(() => {});
+      return;
+    }
+    onChange(user ? { uid: user.uid, email: user.email } : null);
   });
 }
 
 /**
- * The uid of the currently signed-in user, or null if not signed in yet.
+ * Creates a new account and signs it in.
  *
- * @returns {?string}
+ * @param {string} email
+ * @param {string} password
+ * @returns {Promise<void>}
  */
-export function currentUid() {
-  return auth.currentUser?.uid ?? null;
+export async function registerAccount(email, password) {
+  await createUserWithEmailAndPassword(auth, email, password);
+}
+
+/**
+ * Signs in with an existing account.
+ *
+ * @param {string} email
+ * @param {string} password
+ * @returns {Promise<void>}
+ */
+export async function signInAccount(email, password) {
+  await signInWithEmailAndPassword(auth, email, password);
+}
+
+/**
+ * Sends Firebase's password-reset e-mail.
+ *
+ * @param {string} email
+ * @returns {Promise<void>}
+ */
+export async function requestPasswordReset(email) {
+  await sendPasswordResetEmail(auth, email);
+}
+
+/**
+ * Signs the current user out.
+ *
+ * @returns {Promise<void>}
+ */
+export function signOutAccount() {
+  return signOut(auth);
 }

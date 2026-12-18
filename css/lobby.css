@@ -5,7 +5,8 @@
  */
 
 .lobby,
-.waiting {
+.waiting,
+.auth {
   align-items: center;
   justify-content: center;
   padding: var(--space-4);
@@ -23,7 +24,8 @@
 }
 
 .lobby__card,
-.waiting__card {
+.waiting__card,
+.auth__card {
   width: min(480px, 100%);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -39,13 +41,22 @@
   letter-spacing: 0.5px;
 }
 
-.lobby__title-accent {
-  color: var(--color-accent);
-}
-
-.lobby__subtitle {
+.account-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   margin: var(--space-2) 0 var(--space-6);
   color: var(--color-text-muted);
+}
+
+.account-bar__name {
+  flex-basis: 100%;
+}
+
+.account-bar__name strong {
+  color: var(--color-text);
 }
 
 .lobby__actions {

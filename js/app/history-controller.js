@@ -70,6 +70,15 @@ export class HistoryController {
   }
 
   /**
+   * Switches the signed-in account.
+   *
+   * @param {string} uid
+   */
+  setUser(uid) {
+    this.uid = uid;
+  }
+
+  /**
    * Opens the history of a game.
    *
    * @param {string} roomCode

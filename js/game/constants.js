@@ -128,3 +128,16 @@ export const GAME_RESULT = Object.freeze({
 
 /** How many entries the "Meine letzten Spiele" list loads. */
 export const RECENT_GAMES_LIMIT = 25;
+
+/** Shortest and longest allowed player name (after trimming). */
+export const PLAYER_NAME_MIN_LENGTH = 2;
+export const PLAYER_NAME_MAX_LENGTH = 20;
+
+/** Firebase Authentication rejects passwords shorter than this. */
+export const MIN_PASSWORD_LENGTH = 6;
+
+/** Name shown for a player whose profile name is unknown (older games). */
+export const FALLBACK_PLAYER_NAME = 'Spieler';
+
+/** Separator between the two (sorted) uids that identify a pairing. */
+export const PAIR_KEY_SEPARATOR = '_';

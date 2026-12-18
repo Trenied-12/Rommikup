@@ -73,10 +73,10 @@ function toTurnDocument(state) {
  * Creates a brand-new game with a unique room code.
  *
  * @param {string} hostId Auth uid of the creating player.
- * @param {?string} [hostDeviceId] Stable device id of the host.
+ * @param {?string} [hostName] Display name of the host.
  * @returns {Promise<{ roomCode: string }>}
  */
-export async function createGame(hostId, hostDeviceId = null) {
+export async function createGame(hostId, hostName = null) {
   for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt += 1) {
     const roomCode = generateRoomCode();
     const ref = gameRef(roomCode);
@@ -87,7 +87,7 @@ export async function createGame(hostId, hostDeviceId = null) {
       const existing = await transaction.get(ref);
       if (existing.exists()) return false;
 
-      createdState = createInitialGameState({ roomCode, hostId, hostDeviceId });
+      createdState = createInitialGameState({ roomCode, hostId, hostName });
       transaction.set(ref, toDocument(createdState));
       return true;
     });
@@ -109,10 +109,10 @@ export async function createGame(hostId, hostDeviceId = null) {
  *
  * @param {string} roomCode
  * @param {string} guestId Auth uid of the joining player.
- * @param {?string} [guestDeviceId] Stable device id of the joining player.
+ * @param {?string} [guestName] Display name of the joining player.
  * @returns {Promise<{ roomCode: string }>}
  */
-export async function joinGameByCode(roomCode, guestId, guestDeviceId = null) {
+export async function joinGameByCode(roomCode, guestId, guestName = null) {
   const ref = gameRef(roomCode);
 
   await runTransaction(db, async (transaction) => {
@@ -134,7 +134,7 @@ export async function joinGameByCode(roomCode, guestId, guestDeviceId = null) {
       throw new Error('Dieses Spiel kann nicht mehr betreten werden.');
     }
 
-    transaction.set(ref, toDocument(joinGame(state, guestId, guestDeviceId)));
+    transaction.set(ref, toDocument(joinGame(state, guestId, guestName)));
   });
 
   return { roomCode };

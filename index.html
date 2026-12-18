@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="description" content="Rummikub online für zwei Spieler – Echtzeit-Multiplayer im Browser." />
-    <meta name="app-version" content="e7b811d5" />
+    <meta name="app-version" content="c69b8abc" />
     <title>Rummikub Online</title>
 
     <!--
@@ -16,26 +16,30 @@
     <script type="importmap">
       {
         "imports": {
-          "./js/app/game-controller.js": "./js/app/game-controller.js?v=b02ec62882",
-          "./js/app/history-controller.js": "./js/app/history-controller.js?v=a2d49f435f",
-          "./js/app/recent-games-controller.js": "./js/app/recent-games-controller.js?v=92b5a72512",
-          "./js/app/result-recorder.js": "./js/app/result-recorder.js?v=266129779a",
+          "./js/app/auth-controller.js": "./js/app/auth-controller.js?v=bbe3ad6a2b",
+          "./js/app/game-controller.js": "./js/app/game-controller.js?v=bb8f00273c",
+          "./js/app/history-controller.js": "./js/app/history-controller.js?v=8bb9d5af3e",
+          "./js/app/recent-games-controller.js": "./js/app/recent-games-controller.js?v=73267ef268",
+          "./js/app/result-recorder.js": "./js/app/result-recorder.js?v=dbad2028d0",
           "./js/dnd/drag-drop.js": "./js/dnd/drag-drop.js?v=0a09d23f71",
-          "./js/firebase/auth.js": "./js/firebase/auth.js?v=d03550ccc7",
+          "./js/firebase/auth.js": "./js/firebase/auth.js?v=17dd8ec77e",
           "./js/firebase/firebase-config.js": "./js/firebase/firebase-config.js?v=5f1e7482af",
           "./js/firebase/firebase-init.js": "./js/firebase/firebase-init.js?v=2f3e69988e",
-          "./js/firebase/game-repository.js": "./js/firebase/game-repository.js?v=b7f15b12c8",
+          "./js/firebase/game-repository.js": "./js/firebase/game-repository.js?v=75a5966dcc",
           "./js/firebase/history-repository.js": "./js/firebase/history-repository.js?v=1ccf6be260",
-          "./js/firebase/stats-repository.js": "./js/firebase/stats-repository.js?v=10a069d6da",
+          "./js/firebase/profile-repository.js": "./js/firebase/profile-repository.js?v=7d9d1f7e3d",
+          "./js/firebase/result-repository.js": "./js/firebase/result-repository.js?v=51f168ea86",
           "./js/firebase/summary-repository.js": "./js/firebase/summary-repository.js?v=9e50a8b731",
-          "./js/game/constants.js": "./js/game/constants.js?v=8493e0bc47",
-          "./js/game/game-engine.js": "./js/game/game-engine.js?v=ee1778907e",
-          "./js/game/history.js": "./js/game/history.js?v=703379bdf5",
+          "./js/game/constants.js": "./js/game/constants.js?v=0f646a1ab1",
+          "./js/game/game-engine.js": "./js/game/game-engine.js?v=c8186bb502",
+          "./js/game/history.js": "./js/game/history.js?v=d2f01b5739",
+          "./js/game/match-result.js": "./js/game/match-result.js?v=19138aaa8b",
+          "./js/game/player-name.js": "./js/game/player-name.js?v=7fd2e141e2",
           "./js/game/scoring.js": "./js/game/scoring.js?v=927715b15e",
           "./js/game/tile-factory.js": "./js/game/tile-factory.js?v=10e4b77856",
           "./js/game/validation.js": "./js/game/validation.js?v=559647b0c3",
-          "./js/main.js": "./js/main.js?v=debf142737",
-          "./js/models/game-state.js": "./js/models/game-state.js?v=d7246cd4b0",
+          "./js/main.js": "./js/main.js?v=c1f146b037",
+          "./js/models/game-state.js": "./js/models/game-state.js?v=f286782071",
           "./js/models/tile.js": "./js/models/tile.js?v=788b20b2a4",
           "./js/models/working-turn.js": "./js/models/working-turn.js?v=7d769778d6",
           "./js/ui/board-view.js": "./js/ui/board-view.js?v=c9c26cbc38",
@@ -43,11 +47,11 @@
           "./js/ui/history-view.js": "./js/ui/history-view.js?v=5520d59f2d",
           "./js/ui/notifications.js": "./js/ui/notifications.js?v=4686fb0b78",
           "./js/ui/rack-view.js": "./js/ui/rack-view.js?v=2c589f105c",
-          "./js/ui/recent-games-view.js": "./js/ui/recent-games-view.js?v=63834d8bca",
+          "./js/ui/recent-games-view.js": "./js/ui/recent-games-view.js?v=467d030758",
           "./js/ui/result-badge.js": "./js/ui/result-badge.js?v=2f9c1ef9c6",
-          "./js/ui/status-bar.js": "./js/ui/status-bar.js?v=ce18e42cc3",
+          "./js/ui/status-bar.js": "./js/ui/status-bar.js?v=beefb9f180",
           "./js/ui/tile-view.js": "./js/ui/tile-view.js?v=f78b34ed72",
-          "./js/utils/device.js": "./js/utils/device.js?v=f5175f9e1e",
+          "./js/utils/auth-errors.js": "./js/utils/auth-errors.js?v=90889389c2",
           "./js/utils/format.js": "./js/utils/format.js?v=333167e2b7",
           "./js/utils/random.js": "./js/utils/random.js?v=f4f816e1e7",
           "./js/utils/version.js": "./js/utils/version.js?v=829e977cc2"
@@ -57,7 +61,8 @@
     <!-- /build:importmap -->
 
     <link rel="stylesheet" href="./css/main.css?v=cfb51d388e" />
-    <link rel="stylesheet" href="./css/lobby.css?v=9ef4052102" />
+    <link rel="stylesheet" href="./css/lobby.css?v=9131a23266" />
+    <link rel="stylesheet" href="./css/auth.css?v=23989018fb" />
     <link rel="stylesheet" href="./css/tiles.css?v=808f312e92" />
     <link rel="stylesheet" href="./css/board.css?v=11cdf68ca7" />
     <link rel="stylesheet" href="./css/history.css?v=2a94e8ff9e" />
@@ -65,11 +70,73 @@
   <body>
     <!-- ===================== App root ===================== -->
     <div id="app" class="app">
+      <!-- Sign-in / registration -->
+      <section id="auth-screen" class="screen auth" hidden>
+        <div class="auth__card">
+          <h1 class="lobby__title">Rummikub</h1>
+
+          <div class="segmented auth__tabs" role="tablist" aria-label="Anmeldung oder Registrierung">
+            <button id="auth-tab-login" class="segmented__btn segmented__btn--active" type="button" role="tab" aria-selected="true">
+              Anmelden
+            </button>
+            <button id="auth-tab-register" class="segmented__btn" type="button" role="tab" aria-selected="false">
+              Konto erstellen
+            </button>
+          </div>
+
+          <form id="auth-form" class="auth__form" novalidate>
+            <label class="auth__field">
+              <span>E-Mail</span>
+              <input id="auth-email" class="lobby__input" type="email" autocomplete="email" inputmode="email" required />
+            </label>
+            <label class="auth__field">
+              <span>Passwort</span>
+              <input id="auth-password" class="lobby__input" type="password" autocomplete="current-password" minlength="6" required />
+            </label>
+            <button id="auth-submit-btn" class="btn btn--primary" type="submit">Anmelden</button>
+          </form>
+
+          <p id="auth-message" class="lobby__message" role="status"></p>
+          <button id="auth-reset-btn" class="btn btn--ghost auth__link" type="button">
+            Passwort vergessen?
+          </button>
+        </div>
+      </section>
+
+      <!-- Player name (asked once per new account) -->
+      <section id="name-screen" class="screen auth" hidden>
+        <div class="auth__card">
+          <h2 id="name-title" class="auth__heading">Willkommen!</h2>
+          <p id="name-hint" class="auth__hint">
+            Wie sollen dich deine Mitspieler nennen? Dieser Name wird im Spiel angezeigt.
+          </p>
+          <form id="name-form" class="auth__form" novalidate>
+            <input
+              id="name-input"
+              class="lobby__input"
+              type="text"
+              maxlength="20"
+              autocomplete="nickname"
+              placeholder="Spielername"
+              aria-label="Spielername"
+            />
+            <button id="name-submit-btn" class="btn btn--primary" type="submit">Los geht's</button>
+            <button id="name-cancel-btn" class="btn btn--ghost" type="button" hidden>Abbrechen</button>
+          </form>
+          <p id="name-message" class="lobby__message" role="status"></p>
+        </div>
+      </section>
+
       <!-- Lobby / start screen -->
       <section id="lobby-screen" class="screen lobby" hidden>
         <div class="lobby__card">
-          <h1 class="lobby__title">Rummikub<span class="lobby__title-accent"> RAWR</span></h1>
-          <p class="lobby__subtitle">LARA · VS · JONAS</p>
+          <h1 class="lobby__title">Rummikub</h1>
+
+          <div class="account-bar">
+            <span class="account-bar__name">Angemeldet als <strong id="account-name">—</strong></span>
+            <button id="rename-btn" class="btn btn--small btn--ghost" type="button">Name ändern</button>
+            <button id="logout-btn" class="btn btn--small btn--ghost" type="button">Abmelden</button>
+          </div>
 
           <div class="lobby__actions">
             <button id="create-game-btn" class="btn btn--primary" type="button">
@@ -140,11 +207,11 @@
             <span class="status-bar__value" id="status-opponent">—</span>
           </div>
           <div class="status-bar__item">
-            <span class="status-bar__label">Statistik (Du)</span>
+            <span class="status-bar__label" id="status-score-you-label">Siege (Du)</span>
             <span class="status-bar__value status-bar__value--you" id="status-score-you">–</span>
           </div>
           <div class="status-bar__item">
-            <span class="status-bar__label">Statistik (Gegner)</span>
+            <span class="status-bar__label" id="status-score-opp-label">Siege (Gegner)</span>
             <span class="status-bar__value" id="status-score-opp">–</span>
           </div>
           <div class="status-bar__item status-bar__item--wide">
@@ -320,6 +387,6 @@
       <div id="toast-container" class="toast-container" aria-live="polite"></div>
     </div>
 
-    <script type="module" src="./js/main.js?v=debf142737"></script>
+    <script type="module" src="./js/main.js?v=c1f146b037"></script>
   </body>
 </html>

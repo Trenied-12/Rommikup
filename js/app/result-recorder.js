@@ -1,40 +1,28 @@
 /**
  * @file result-recorder.js
- * @description Adds a finished game's outcome to this device's win/loss tally
- * ("Statistik") exactly once — no matter whether the end was witnessed live in
- * the game or only discovered later in "Meine letzten Spiele".
+ * @description Makes sure a finished game ends up in the head-to-head record —
+ * whether its end was witnessed live in the game or only discovered later in
+ * "Meine letzten Spiele". Storing is idempotent in the repository; this module
+ * only avoids needless repeated requests within one session.
  */
 
-import { recordResult } from '../firebase/stats-repository.js';
-import { GAME_RESULT } from '../game/constants.js';
+import { saveMatchResult } from '../firebase/result-repository.js';
 
-/** localStorage key prefix marking a game whose result was already counted. */
-const RECORDED_FLAG_PREFIX = 'rummikub.recorded.';
-
-/** In-memory guard, so a disabled localStorage can never cause double counting. */
+/** Room codes already handed to the repository during this session. */
 const recordedThisSession = new Set();
 
 /**
- * Records a win or loss for this device once per game. Draws are not tallied.
+ * Records a finished game once per session (and once overall, see repository).
  *
  * @param {string} roomCode
- * @param {string} deviceId
- * @param {?string} result One of GAME_RESULT.
+ * @param {import('../models/game-state.js').GameState} state
  */
-export function recordResultOnce(roomCode, deviceId, result) {
-  if (result !== GAME_RESULT.WON && result !== GAME_RESULT.LOST) return;
+export function recordMatchOnce(roomCode, state) {
   if (recordedThisSession.has(roomCode)) return;
   recordedThisSession.add(roomCode);
 
-  const flag = RECORDED_FLAG_PREFIX + roomCode;
-  try {
-    if (localStorage.getItem(flag)) return;
-    localStorage.setItem(flag, '1');
-  } catch {
-    // Storage unavailable — the in-memory guard above still prevents repeats.
-  }
-
-  recordResult(deviceId, result === GAME_RESULT.WON).catch(() => {
-    /* a missed stat update is not worth interrupting anything */
+  saveMatchResult(roomCode, state).catch(() => {
+    // Allow another attempt later (e.g. after a network hiccup).
+    recordedThisSession.delete(roomCode);
   });
 }

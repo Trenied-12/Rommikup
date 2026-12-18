@@ -31,7 +31,7 @@ import {
   applyDrop,
   withSortedHand,
 } from '../models/working-turn.js';
-import { seatForUid, otherSeat } from '../models/game-state.js';
+import { seatForUid, otherSeat, nameOfSeat } from '../models/game-state.js';
 import {
   commitTurn,
   drawTile,
@@ -53,9 +53,10 @@ import {
   fetchGame,
   updateGameFields,
 } from '../firebase/game-repository.js';
-import { subscribeStats } from '../firebase/stats-repository.js';
+import { subscribeHeadToHead } from '../firebase/result-repository.js';
 import { saveSummary } from '../firebase/summary-repository.js';
-import { recordResultOnce } from './result-recorder.js';
+import { recordMatchOnce } from './result-recorder.js';
+import { pairKeyOf, tallyHeadToHead } from '../game/match-result.js';
 import {
   GAME_STATUS,
   GAME_RESULT,
@@ -101,14 +102,12 @@ export class GameController {
   /**
    * @param {{
    *   uid: string,
-   *   deviceId: string,
    *   onExit: () => void,
    *   onShowHistory: (roomCode: string, seat: string) => void,
    * }} deps
    */
-  constructor({ uid, deviceId, onExit, onShowHistory }) {
+  constructor({ uid, onExit, onShowHistory }) {
     this.uid = uid;
-    this.deviceId = deviceId;
     this.onExit = onExit;
     this.onShowHistory = onShowHistory;
 
@@ -121,10 +120,10 @@ export class GameController {
     /** Preferred order of the player's own tiles, as a list of tile ids. */
     this.handOrder = [];
 
-    /** Live win/loss tallies for both players. */
-    this.stats = { you: null, opp: null };
-    this.statsUnsub = { you: null, opp: null };
-    this.subscribedDevices = { you: null, opp: null };
+    /** Live head-to-head results of this pairing (null until first loaded). */
+    this.results = null;
+    this.headToHeadUnsub = null;
+    this.subscribedPairKey = null;
 
     /** Last seen pause state, to toast on remote transitions. */
     this.lastPause = { state: PAUSE_STATE.IDLE, requestedBy: null };
@@ -169,14 +168,22 @@ export class GameController {
     );
   }
 
+  /**
+   * Switches the signed-in account (after a sign-out and a new sign-in).
+   *
+   * @param {string} uid
+   */
+  setUser(uid) {
+    this.uid = uid;
+  }
+
   /** Stops observing and tears down listeners. */
   stop() {
     this.unsubscribe?.();
     this.unsubscribe = null;
-    this.statsUnsub.you?.();
-    this.statsUnsub.opp?.();
-    this.statsUnsub = { you: null, opp: null };
-    this.subscribedDevices = { you: null, opp: null };
+    this.headToHeadUnsub?.();
+    this.headToHeadUnsub = null;
+    this.subscribedPairKey = null;
     clearTimeout(this.previewTimer);
     this.previewTimer = null;
     this.previewSignature = null;
@@ -184,7 +191,7 @@ export class GameController {
     this.working = null;
     this.editingTurn = null;
     this.handOrder = [];
-    this.stats = { you: null, opp: null };
+    this.results = null;
     this.lastPause = { state: PAUSE_STATE.IDLE, requestedBy: null };
     this.gameOverShown = false;
     this.summaryStatus = null;
@@ -237,7 +244,7 @@ export class GameController {
     this.mySeat = seatForUid(state, this.uid);
 
     this.#updateScreens();
-    this.#ensureStatsSubscriptions();
+    this.#ensureHeadToHeadSubscription();
     this.#handlePauseTransitions();
 
     const myTurn = this.#isMyTurn();
@@ -314,7 +321,7 @@ export class GameController {
   /** Renders just the status bar (used on stats updates too). */
   #renderStatus() {
     if (this.state && this.mySeat) {
-      renderStatusBar(this.state, this.mySeat, this.stats);
+      renderStatusBar(this.state, this.mySeat, this.#headToHeadTally());
     }
   }
 
@@ -459,36 +466,37 @@ export class GameController {
     overlay.hidden = false;
   }
 
-  // --------------------------------------------------------------- stats
+  // --------------------------------------------------------- head to head
 
-  /** Keeps live stats subscriptions in sync with the seats' device ids. */
-  #ensureStatsSubscriptions() {
-    if (!this.mySeat) return;
-    const mine = this.state.devices?.[this.mySeat] ?? null;
-    const theirs = this.state.devices?.[otherSeat(this.mySeat)] ?? null;
+  /** Keeps the live subscription to this pairing's results in sync. */
+  #ensureHeadToHeadSubscription() {
+    if (!this.mySeat || !this.state.guestId) return;
+    const pairKey = pairKeyOf(this.state.hostId, this.state.guestId);
+    if (pairKey === this.subscribedPairKey) return;
 
-    if (mine !== this.subscribedDevices.you) {
-      this.statsUnsub.you?.();
-      this.subscribedDevices.you = mine;
-      this.statsUnsub.you = subscribeStats(mine, (s) => {
-        this.stats.you = s;
+    this.headToHeadUnsub?.();
+    this.subscribedPairKey = pairKey;
+    this.headToHeadUnsub = subscribeHeadToHead(
+      pairKey,
+      (results) => {
+        this.results = results;
         this.#renderStatus();
-      });
-    }
-    if (theirs !== this.subscribedDevices.opp) {
-      this.statsUnsub.opp?.();
-      this.subscribedDevices.opp = theirs;
-      this.statsUnsub.opp = subscribeStats(theirs, (s) => {
-        this.stats.opp = s;
-        this.#renderStatus();
-      });
-    }
+      },
+      () => {
+        /* the tally is cosmetic: without it the status bar just shows "–" */
+      },
+    );
   }
 
-  /** Adds a finished game to this device's win/loss tally (once per game). */
+  /** Wins of both players against each other, or null while still loading. */
+  #headToHeadTally() {
+    return this.results ? tallyHeadToHead(this.results, this.uid) : null;
+  }
+
+  /** Adds a finished game to the head-to-head record (once per game). */
   #recordResult() {
     if (this.state.status !== GAME_STATUS.FINISHED || !this.mySeat) return;
-    recordResultOnce(this.roomCode, this.deviceId, resultForSeat(this.state, this.mySeat));
+    recordMatchOnce(this.roomCode, this.state);
   }
 
   /**
@@ -765,11 +773,13 @@ export class GameController {
     const mine = penalties[this.mySeat];
     const theirs = penalties[otherSeat(this.mySeat)];
 
+    const opponent = nameOfSeat(this.state, otherSeat(this.mySeat));
+
     if (endedByGoingOut(this.state)) {
       return result === GAME_RESULT.WON
-        ? `Alle deine Steine sind abgelegt. Dein Gegner hatte noch ${theirs} Punkte auf der Hand.`
-        : `Dein Gegner war zuerst fertig. Du hattest noch ${mine} Punkte auf der Hand.`;
+        ? `Alle deine Steine sind abgelegt. ${opponent} hatte noch ${theirs} Punkte auf der Hand.`
+        : `${opponent} war zuerst fertig. Du hattest noch ${mine} Punkte auf der Hand.`;
     }
-    return `Der Stapel ist leer – Endwertung: Du ${mine} Punkte, Gegner ${theirs} Punkte (weniger ist besser).`;
+    return `Der Stapel ist leer – Endwertung: Du ${mine} Punkte, ${opponent} ${theirs} Punkte (weniger ist besser).`;
   }
 }

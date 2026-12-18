@@ -29,6 +29,7 @@
  * @typedef {Object} GameSummary
  * @property {string} roomCode
  * @property {string} seat             The owner's seat in that game.
+ * @property {string} opponentName     Display name of the opponent.
  * @property {string} status           One of GAME_STATUS.
  * @property {?string} result          One of GAME_RESULT (null while running).
  * @property {number} createdAt
@@ -49,7 +50,7 @@ import {
   HISTORY_ID_DIGITS,
   STARTING_HAND_SIZE,
 } from './constants.js';
-import { otherSeat } from '../models/game-state.js';
+import { otherSeat, nameOfSeat } from '../models/game-state.js';
 import { handPenalty } from './scoring.js';
 
 /**
@@ -182,6 +183,7 @@ export function buildSummary(state, seat) {
   return {
     roomCode: state.roomCode,
     seat,
+    opponentName: nameOfSeat(state, opponent),
     status: state.status,
     result: resultForSeat(state, seat),
     createdAt: state.createdAt ?? Date.now(),

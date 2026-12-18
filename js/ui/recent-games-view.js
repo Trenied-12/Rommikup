@@ -27,6 +27,9 @@ function joinParts(parts) {
 /** "24 Züge · 18 Min · Restpunkte 0 : 23" style preview line. */
 function previewLine(summary) {
   const parts = [`Raum ${summary.roomCode}`];
+  if (summary.status !== GAME_STATUS.WAITING_FOR_OPPONENT && summary.opponentName) {
+    parts.push(`gegen ${summary.opponentName}`);
+  }
 
   if (summary.status === GAME_STATUS.WAITING_FOR_OPPONENT) {
     parts.push('Wartet auf Gegner');

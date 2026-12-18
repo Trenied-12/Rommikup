@@ -20,20 +20,18 @@ import {
 import { buildSummary } from '../game/history.js';
 import { seatForUid } from '../models/game-state.js';
 import { GAME_STATUS } from '../game/constants.js';
-import { recordResultOnce } from './result-recorder.js';
+import { recordMatchOnce } from './result-recorder.js';
 
 export class RecentGamesController {
   /**
    * @param {{
    *   uid: string,
-   *   deviceId: string,
    *   onViewHistory: (roomCode: string, seat: string) => void,
    *   onResume: (roomCode: string) => void,
    * }} deps
    */
-  constructor({ uid, deviceId, onViewHistory, onResume }) {
+  constructor({ uid, onViewHistory, onResume }) {
     this.uid = uid;
-    this.deviceId = deviceId;
     this.onViewHistory = onViewHistory;
     this.onResume = onResume;
 
@@ -41,6 +39,17 @@ export class RecentGamesController {
     this.summaries = [];
     /** Increments per load, so a slow older load can never overwrite a newer one. */
     this.loadToken = 0;
+  }
+
+  /**
+   * Switches the signed-in account and forgets the previous account's list.
+   *
+   * @param {string} uid
+   */
+  setUser(uid) {
+    this.uid = uid;
+    this.summaries = [];
+    this.loadToken += 1;
   }
 
   /** (Re)loads the list from Firestore and renders it. */
@@ -88,7 +97,7 @@ export class RecentGamesController {
         saveSummary(this.uid, current).catch(() => {});
       }
       if (current.status === GAME_STATUS.FINISHED) {
-        recordResultOnce(current.roomCode, this.deviceId, current.result);
+        recordMatchOnce(current.roomCode, game);
       }
       return current;
     } catch {
